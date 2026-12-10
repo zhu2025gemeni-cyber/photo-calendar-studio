@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF6EF">
+  <title>皮皮的小铺子 · 把照片做成可以送的礼物</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- 根模板（Vue 全局构建用 inline template，避免运行时编译额外配置问题：
+       vue.global.prod.js 含完整编译器，#selector 模板可用） -->
+  <script type="text/x-template" id="app-template">
+    <div>
+      <!-- ============ 视图1：首页 ============ -->
+      <div v-if="view === 'home'" class="page">
+        <header class="brand-head">
+          <h1 class="brand-logo title-font">皮皮的小铺子</h1>
+          <p class="brand-slogan title-font">把照片做成可以送的礼物</p>
+        </header>
+
+        <!-- 真实成品轮播（无样张则隐藏） -->
+        <div v-if="homeCarousel.length" class="section">
+          <div class="carousel">
+            <div class="carousel-item" v-for="(img, idx) in homeCarousel" :key="idx">
+              <img :src="img" alt="皮皮手绘日历成品" loading="lazy" @click="lightboxUrl = img">
+            </div>
+          </div>
+          <p class="center tiny muted">真实成品 · 皮皮一笔一笔画出来的</p>
+        </div>
+
+        <!-- 模板大按钮 -->
+        <div class="section">
+          <h2 class="section-title title-font">选一个模板开始</h2>
+
+          <button type="button" class="plan plan--reco" @click="pickTemplate(24)">
+            <span class="plan-badge">推荐</span>
+            <h3 class="plan-title title-font">24 张模板 · 双图全年</h3>
+            <p class="plan-sub">情侣 / 宠物 / 亲子全年套，每月正面横图 + 背面竖图</p>
+            <p class="plan-price">¥129 起</p>
+            <p class="plan-cta">选这个 →</p>
+          </button>
+
+          <button type="button" class="plan" @click="pickTemplate(12)">
+            <h3 class="plan-title title-font">12 张模板 · 精简版</h3>
+            <p class="plan-sub">轻巧 · 送礼试做，每月一张照片</p>
+            <p class="plan-price">¥99 起</p>
+            <p class="plan-cta">选这个 →</p>
+          </button>
+
+          <button type="button" class="plan plan--idea" @click="pickTemplate(24, 'custom24')">
+            <h3 class="plan-title title-font">好的想法创意</h3>
+            <p class="plan-sub">现有模板还不够多，如果你想要新的版式、主题、照片方向或文字风格，可以先告诉皮皮</p>
+            <p class="plan-cta">提交想法 →</p>
+          </button>
+        </div>
+
+        <!-- 4 步流程 -->
+        <div class="section card">
+          <h2 class="section-title title-font">怎么做</h2>
+          <div class="steps">
+            <div class="step"><div class="step-no title-font">1</div><div class="step-label">发照片</div></div>
+            <div class="step"><div class="step-no title-font">2</div><div class="step-label">涂鸦绘画</div></div>
+            <div class="step"><div class="step-no title-font">3</div><div class="step-label">人工排版</div></div>
+            <div class="step"><div class="step-no title-font">4</div><div class="step-label">成品预览</div></div>
+          </div>
+        </div>
+
+        <!-- 原图 vs 成品 / 口碑 -->
+        <div class="section">
+          <h2 class="section-title title-font">原图 → 成品</h2>
+          <div class="compare">
+            <figure>
+              <div class="compare-fallback">你的原图</div>
+              <figcaption>随手拍的照片</figcaption>
+            </figure>
+            <figure>
+              <img v-if="samples.cover" :src="samples.cover" alt="皮皮成品" @click="lightboxUrl = samples.cover">
+              <div v-else class="compare-fallback">皮皮手绘成品</div>
+              <figcaption>加上手绘 + 准确日期</figcaption>
+            </figure>
+          </div>
+          <div class="quote" style="margin-top:14px;">
+            “收到的时候真的哭了，每个月都是我们的回忆，朋友都问在哪做的。”
+            <span class="who">— 一位送给女朋友的顾客</span>
+          </div>
+        </div>
+
+        <!-- 隐私承诺 -->
+        <div class="section privacy">
+          <span class="ico">🔒</span>
+          <span>照片仅用于本次定制制作，不公开展示、不用于模型训练，制作完成可应要求删除。</span>
+        </div>
+
+        <!-- 页脚 -->
+        <footer class="foot">
+          <p>有问题随时找皮皮 · 微信 / 小红书私信</p>
+          <p><button type="button" class="linklike" @click="openMyDraft">我的草稿</button></p>
+        </footer>
+      </div>
+
+      <!-- ============ 视图2：选模板确认 ============ -->
+      <div v-else-if="view === 'select'" class="page">
+        <button type="button" class="page-back" @click="goBack">← 返回</button>
+        <header class="brand-head" style="padding-top:18px;">
+          <h1 class="brand-logo title-font" style="font-size:26px;">
+            {{ templateDisplayName }}
+          </h1>
+          <p class="brand-slogan title-font">{{ templateSubtitle }}</p>
+        </header>
+
+        <div class="card section">
+          <h2 class="section-title title-font">你会得到什么</h2>
+          <ul class="confirm-list">
+            <li v-if="isCustom">
+              <span class="k">·</span>
+              <span>这里不是固定模板下单；你可以告诉皮皮想要的主题、版式、照片方向、文字风格或使用场景。</span>
+            </li>
+            <li v-else-if="templateType === 24">
+              <span class="k">·</span>
+              <span>整年 12 个月，每月 <b>正面横图 + 背面竖图</b>，共 24 张照片位 + 1 张封面。</span>
+            </li>
+            <li v-else>
+              <span class="k">·</span>
+              <span>整年 12 个月，<b>每月一张照片</b>，共 12 张照片位 + 1 张封面。</span>
+            </li>
+            <li><span class="k">·</span><span>日期、星期、节假日、农历由程序精确计算，绝不出错。</span></li>
+            <li v-if="isCustom"><span class="k">·</span><span>皮皮会把大家的好想法整理成后续新模板，也会优先和你沟通能不能制作。</span></li>
+            <li v-else><span class="k">·</span><span>边角手绘小涂鸦 + 自动取色，皮皮人工排版后给你预览。</span></li>
+            <li v-if="!isCustom">
+              <span class="k">¥</span>
+              <span>{{ templatePriceText }}，款式确认后下单。</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="section privacy">
+          <span class="ico">🔒</span>
+          <span>照片仅用于本次定制制作，不公开展示、不用于模型训练，制作完成可应要求删除。</span>
+        </div>
+
+        <div class="section">
+          <button type="button" class="btn btn-primary btn-block btn-lg" @click="startUpload">{{ startButtonText }}</button>
+          <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;" @click="goHome">← 换个模板</button>
+        </div>
+      </div>
+
+      <!-- ============ 视图3：选图页（核心） ============ -->
+      <div v-else-if="view === 'picker'" class="page page--picker">
+        <button type="button" class="page-back" @click="goBack">← 返回</button>
+        <div class="picker-hint">
+          1 月到 12 月，每月上传照片；不想写描述可留空 ✏️
+        </div>
+
+        <!-- 封面上传位（可选） -->
+        <div class="card section" style="margin-top:10px;">
+          <div class="mb-head">
+            <span class="mb-month title-font" style="font-size:18px;">封面（可选）</span>
+            <span class="mb-count" :class="{ done: !!cover.url }">{{ cover.url ? '已传' : '0/1' }} 张</span>
+          </div>
+          <div class="up-slot single">
+            <div class="up-box" :class="{ 'has-img': !!cover.url }" @click="triggerCover">
+              <template v-if="cover.uploading"><span class="up-spin">上传中…</span></template>
+              <template v-else-if="cover.url">
+                <img v-if="cover.preview" :src="cover.preview" alt="封面预览">
+                <div v-else class="up-spin">已上传 ✓</div>
+                <span class="up-check">✓</span>
+                <button type="button" class="up-replace" @click.stop="triggerCover">替换</button>
+              </template>
+              <template v-else>
+                <span class="up-ico">⭐️</span>
+                <span class="up-label">上传封面照片</span>
+                <span class="up-hint">不传也行，皮皮会挑一张</span>
+              </template>
+            </div>
+            <input ref="coverInput" class="hidden-file" type="file" accept="image/*" @change="onCoverPick">
+          </div>
+        </div>
+
+        <!-- 12 个月 -->
+        <template v-for="m in 12" :key="m">
+          <div class="month-divider">{{ m }} 月</div>
+          <month-block
+            :month="m"
+            :template-type="templateType"
+            v-model="months[String(m)]"
+            :sample="sampleFor(m)"
+          ></month-block>
+        </template>
+
+        <!-- 选图页隐私小条 -->
+        <div class="section privacy" style="margin-top:20px;">
+          <span class="ico">🔒</span>
+          <span>照片仅用于本次定制制作，不公开展示、不用于模型训练，制作完成可应要求删除。</span>
+        </div>
+
+        <p class="center tiny muted" style="margin-top:8px;">
+          想换模板？<button type="button" class="linklike" @click="goHome">回首页</button>
+        </p>
+
+        <!-- 固定底部栏 -->
+        <div class="bottombar">
+          <div class="progress">
+            <div class="num">已填 {{ filledSlots }} / {{ totalSlots }}</div>
+            <div class="bar"><i :style="{ width: progressPct + '%' }"></i></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg" @click="openSubmit">提交订单</button>
+        </div>
+      </div>
+
+      <!-- ============ 视图3b：想法创意 ============ -->
+      <div v-else-if="view === 'custom'" class="page page--picker">
+        <button type="button" class="page-back" @click="goBack">← 返回</button>
+        <header class="brand-head" style="padding-top:18px;">
+          <h1 class="brand-logo title-font" style="font-size:26px;">好的想法创意</h1>
+          <p class="brand-slogan title-font">告诉皮皮你想要什么样的新模板</p>
+        </header>
+
+        <div class="card section custom-brief">
+          <h2 class="section-title title-font">你想要什么样的日历模板？</h2>
+          <p class="modal-sub">可以写主题、版式、照片方向、文字大小、颜色氛围、送礼场景，零散想法也可以。</p>
+          <textarea
+            class="textarea textarea--brief"
+            v-model="designRequirements"
+            placeholder="比如：我希望照片尽量用竖图，日历区域窄一点，文字部分更大；整体想要温柔、干净、有纪念感，适合送给妈妈或女朋友。"
+          ></textarea>
+          <div class="brief-examples">
+            <button type="button" class="chip" @click="designRequirements += (designRequirements ? '\n' : '') + '我希望照片以竖图为主，人物不要被日历和文字遮住。'">竖图优先</button>
+            <button type="button" class="chip" @click="designRequirements += (designRequirements ? '\n' : '') + '日历区域希望窄一点，不要挡住照片主体。'">日历窄一点</button>
+            <button type="button" class="chip" @click="designRequirements += (designRequirements ? '\n' : '') + '文字部分希望更大、更醒目，适合作为礼物表达。'">文字更醒目</button>
+          </div>
+        </div>
+
+        <div class="section privacy">
+          <span class="ico">🔒</span>
+          <span>这里先收想法和建议，不需要现在上传照片；皮皮会用这些方向制作更多模板。</span>
+        </div>
+
+        <div class="bottombar">
+          <div class="progress">
+            <div class="num">想法越具体，模板越好做</div>
+            <div class="bar"><i :style="{ width: designRequirements.trim() ? '100%' : '18%' }"></i></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg" @click="customSubmit">提交想法</button>
+        </div>
+      </div>
+
+      <!-- ============ 视图4：成功 ============ -->
+      <div v-else-if="view === 'success'" class="page">
+        <button type="button" class="page-back" @click="goHome">← 回首页</button>
+        <div class="success-wrap">
+          <div class="success-emoji">🤎</div>
+          <h1 class="success-title title-font">{{ isCustom ? '收到想法啦！' : '收到啦！' }}</h1>
+          <p v-if="isCustom" class="success-text">皮皮会把你的建议整理到后续模板里，<br>如果可以制作会第一时间联系你～</p>
+          <p v-else class="success-text">皮皮开始排版了，3–5 天内出预览，<br>满意后再做成品寄给你～</p>
+          <button type="button" class="btn btn-primary btn-block btn-lg" @click="toast('微信 / 小红书私信皮皮就好～')">联系皮皮</button>
+          <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;" @click="goHome">回首页</button>
+        </div>
+      </div>
+
+      <!-- ============ 提交弹层 ============ -->
+      <div v-if="showSubmit" class="overlay" @click.self="closeSubmit">
+        <div class="modal">
+          <h3 class="title-font">最后一步</h3>
+          <p class="modal-sub">{{ isCustom ? '留个联系方式，皮皮后续做新模板或能制作时联系你。' : '留个手机号和称呼，皮皮排好版第一时间联系你。' }}</p>
+
+          <div class="field">
+            <label>手机号（必填）</label>
+            <input
+              class="input"
+              :class="{ invalid: !!phoneError }"
+              type="tel"
+              inputmode="numeric"
+              maxlength="11"
+              v-model="phone"
+              placeholder="11 位手机号"
+            >
+            <div v-if="phoneError" class="field-error">{{ phoneError }}</div>
+          </div>
+
+          <div class="field">
+            <label>怎么称呼你？</label>
+            <input class="input" type="text" maxlength="20" v-model="name" placeholder="比如：小鹿 / 皮皮的朋友">
+          </div>
+
+          <div class="field">
+            <label>这本日历想叫什么？（可选）</label>
+            <input class="input" type="text" maxlength="40" v-model="calendarTitle" placeholder="比如：我们的 2026 / 小满的一年 / 送给妈妈的花园">
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" @click="closeSubmit" :disabled="submitting">再想想</button>
+            <button type="button" class="btn btn-primary" @click="confirmSubmit" :disabled="submitting">
+              {{ submitting ? '提交中…' : '确认提交' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 图片放大 ============ -->
+      <div v-if="lightboxUrl" class="lightbox" @click="closeLightbox">
+        <img :src="lightboxUrl" alt="放大查看">
+      </div>
+
+      <!-- ============ toast ============ -->
+      <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
+    </div>
+  </script>
+
+  <!-- 顺序：vue → MonthBlock → app -->
+  <script src="./assets/vue.global.prod.js"></script>
+  <script src="./components/MonthBlock.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

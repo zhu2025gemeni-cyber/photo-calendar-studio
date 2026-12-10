@@ -1,0 +1,9 @@
+{
+  "year": 2028,
+  "output_dir": "output/calendar",
+  "scale": 0.8,
+  "style": "no_iamme",
+  "auto_color": true,
+  "cover_photo": "assets/sample-art.png",
+  "months": {"2": {"photo": "assets/sample-art.png"}}
+}
